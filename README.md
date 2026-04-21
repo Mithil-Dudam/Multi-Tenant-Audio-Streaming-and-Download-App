@@ -50,8 +50,8 @@ A full-stack web application that allows users to download audio from YouTube vi
 
 ### 1. Clone the repository
 ```bash
-git clone <your-repo-url>
-cd <project-root>
+git clone https://github.com/Mithil-Dudam/Music-Downloader.git
+cd Music-Downloader
 ```
 
 ### 2. Build and run with Docker Compose
