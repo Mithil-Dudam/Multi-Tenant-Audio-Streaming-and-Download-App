@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, status, Query
 from schemas.base import MessageResponse
 from schemas.users import UserResponse, UserUpdate, UserCreate, AllUsersResponse
 from database.db import get_db
@@ -7,19 +7,19 @@ from database.users import User
 router = APIRouter(prefix="/users", tags=["Users"])
 
 @router.get("/", response_model=AllUsersResponse, status_code=status.HTTP_200_OK)
-async def get_users(db = Depends(get_db)):
-    users = db.query(User).all()
+def get_users(offset: int = 0, limit: int = Query(10, ge=1, le=100), db = Depends(get_db)):
+    users = db.query(User).offset(offset).limit(limit).all()
     return AllUsersResponse(users=users)
 
 @router.get("/{user_id}", response_model=UserResponse, status_code=status.HTTP_200_OK)
-async def get_user(user_id: int, db = Depends(get_db)):
+def get_user(user_id: int, db = Depends(get_db)):
     user_exists = db.query(User).filter(User.id==user_id).first()
     if not user_exists:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user_exists
 
 @router.post("/create", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
-async def create_user(user: UserCreate, db = Depends(get_db)):
+def create_user(user: UserCreate, db = Depends(get_db)):
     user_exists = db.query(User).filter(User.name == user.name).first()
     if user_exists:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User already exists")
@@ -30,7 +30,7 @@ async def create_user(user: UserCreate, db = Depends(get_db)):
     return {"message": "User created successfully"}
 
 @router.patch("/update/{user_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
-async def update_user(user_id: int, user: UserUpdate, db = Depends(get_db)):
+def update_user(user_id: int, user: UserUpdate, db = Depends(get_db)):
     db_user = db.query(User).filter(User.id==user_id).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
@@ -42,7 +42,7 @@ async def update_user(user_id: int, user: UserUpdate, db = Depends(get_db)):
     return {"message": "User updated successfully"}
 
 @router.delete("/delete/{user_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
-async def delete_user(user_id: int, db = Depends(get_db)):
+def delete_user(user_id: int, db = Depends(get_db)):
     db_user = db.query(User).filter(User.id==user_id).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
