@@ -5,6 +5,7 @@ from schemas.posts import PostResponse, AllUserPostsResponse, PostUpdate, PostCr
 from database.db import get_db
 from database.posts import Post 
 from database.users import User
+from auth.auth import get_current_user
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
@@ -29,22 +30,17 @@ async def get_post(post_id: int, db = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
     return post_exists
 
-@router.post("/user/{user_id}", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
-async def create_post(user_id: int, post: PostCreate, db = Depends(get_db)):
-    query = select(User).filter(User.id == user_id)
-    result = await db.execute(query)
-    user_exists = result.scalar_one_or_none()
-    if not user_exists:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    db_post = Post(content=post.content, platform=post.platform, user_id=user_id)
+@router.post("/", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
+async def create_post(post: PostCreate, db = Depends(get_db), current_user: User = Depends(get_current_user)):
+    db_post = Post(content=post.content, platform=post.platform, user_id=current_user.id)
     db.add(db_post)
     await db.commit()
     await db.refresh(db_post)
     return {"message": "Post created successfully"}
 
-@router.patch("/update/{user_id}/{post_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
-async def update_post(user_id: int, post_id: int, post: PostUpdate, db = Depends(get_db)):
-    query = select(Post).filter(Post.id == post_id, Post.user_id == user_id)
+@router.patch("/update/{post_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
+async def update_post(post_id: int, post: PostUpdate, db = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = select(Post).filter(Post.id == post_id, Post.user_id == current_user.id)
     result = await db.execute(query)
     post_exists = result.scalar_one_or_none()
     if not post_exists:
@@ -56,9 +52,9 @@ async def update_post(user_id: int, post_id: int, post: PostUpdate, db = Depends
     await db.refresh(post_exists)
     return {"message": "Post updated successfully"}
 
-@router.delete("/delete/{user_id}/{post_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
-async def delete_post(user_id: int, post_id: int, db = Depends(get_db)):
-    query = select(Post).filter(Post.id == post_id, Post.user_id == user_id)
+@router.delete("/delete/{post_id}", response_model=MessageResponse, status_code=status.HTTP_200_OK)
+async def delete_post(post_id: int, db = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = select(Post).filter(Post.id == post_id, Post.user_id == current_user.id)
     result = await db.execute(query)
     post_exists = result.scalar_one_or_none()
     if not post_exists:
