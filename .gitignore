@@ -1,5 +1,4 @@
 .env
-z.txt
 .venv/
+__pycache__/
 .vscode/
-*__pycache__/
