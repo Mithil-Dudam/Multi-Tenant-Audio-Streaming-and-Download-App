@@ -1,0 +1,53 @@
+# Git and local tooling
+.git
+.gitignore
+.dockerignore
+.vscode
+.idea
+
+# Python local state
+.venv
+venv
+env
+__pycache__
+**/__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Runtime/generated backend data
+songs
+users
+*.mp3
+*.wav
+*.m4a
+*.zip
+
+# Frontend app and generated Node artifacts
+ui
+node_modules
+dist
+.vite
+*.tsbuildinfo
+
+# Logs and temp files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.tmp
+tmp
+temp
+
+# Tests/docs not required for backend image build
+README.md

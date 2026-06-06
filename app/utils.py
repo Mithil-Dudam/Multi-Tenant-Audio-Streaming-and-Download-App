@@ -1,50 +1,36 @@
 import os
-import jwt
-import redis.asyncio as aioredis
-from fastapi import Request, Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from passlib.context import CryptContext
-from dotenv import load_dotenv
-
-load_dotenv()
-
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-JWT_ALGORITHM = os.getenv("JWT_ALGORITHM")
-
-security = HTTPBearer()
-redis_client = aioredis.from_url("redis://cache_db:6379", decode_responses=True)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+import shutil
+import asyncio
+from datetime import datetime, timezone, timedelta
+from mutagen.easyid3 import EasyID3
 
 
-async def get_db(request: Request):
-    async with request.app.state.db_pool.acquire() as conn:
-        yield conn
-
-
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
-    token = credentials.credentials
+def get_metadata(song):
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
-        return payload
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired"
-        )
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
-        )
+        audio = EasyID3(song)
+        title = audio.get("title", ["Unknown Title"])[0]
+        artist = audio.get("artist", ["Unknown Artist"])[0]
+        album = audio.get("album", ["Unknown Album"])[0]
+        return (title, artist, album)
+    except Exception as e:
+        print(f"Error reading metadata: {e}")
+        return ("Unknown Title", "Unknown Artist", "Unknown Album")
 
 
-async def rate_limiter(request: Request):
-    client_ip = request.client.host
-    redis_key = f"rate:{client_ip}"
-    current_requests = await redis_client.incr(redis_key)
-    if current_requests == 1:
-        await redis_client.expire(redis_key, 60)
-    elif current_requests > 5:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Rate limit exceeded"
-        )
+def cleanup_folder(user_dir):
+    if os.path.exists(user_dir):
+        shutil.rmtree(user_dir)
+
+
+async def cleanup_sessions(users):
+    while True:
+        await asyncio.sleep(3600)
+        now = datetime.now(timezone.utc)
+        expiration_time = timedelta(hours=24)
+        expired_sessions = [
+            session_id
+            for session_id, data in users.items()
+            if now - data["created_at"] > expiration_time
+        ]
+        for session_id in expired_sessions:
+            del users[session_id]
